@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MFA — Autenticación Segura</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #080c14;
+      --surface: #0d1421;
+      --surface2: #121b2e;
+      --border: #1e2d45;
+      --accent: #00e5ff;
+      --accent2: #7c3aed;
+      --green: #00ff88;
+      --red: #ff3d6b;
+      --text: #e2eaf8;
+      --muted: #4a6080;
+      --glow: 0 0 30px rgba(0,229,255,0.15);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glow orbs */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -200px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(124,58,237,0.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 900px;
+      padding: 40px 20px 60px;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      margin-bottom: 50px;
+      animation: fadeDown 0.7s ease both;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,229,255,0.08);
+      border: 1px solid rgba(0,229,255,0.2);
+      border-radius: 100px;
+      padding: 6px 16px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      background: linear-gradient(135deg, #e2eaf8 30%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 400;
+    }
+
+    /* Steps indicator */
+    .steps {
+      display: flex;
+      justify-content: center;
+      gap: 0;
+      margin-bottom: 40px;
+      animation: fadeUp 0.7s 0.1s ease both;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+      transition: color 0.3s;
+    }
+
+    .step.active { color: var(--accent); }
+    .step.done { color: var(--green); }
+
+    .step-num {
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      flex-shrink: 0;
+      transition: all 0.3s;
+    }
+
+    .step.active .step-num {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--bg);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .step.done .step-num {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--bg);
+    }
+
+    .step-line {
+      width: 40px; height: 1px;
+      background: var(--border);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 20px;
+      animation: fadeUp 0.7s 0.2s ease both;
+      transition: border-color 0.3s;
+    }
+
+    .card:hover { border-color: rgba(0,229,255,0.2); }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .card-icon {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .icon-blue { background: rgba(0,229,255,0.1); }
+    .icon-purple { background: rgba(124,58,237,0.1); }
+    .icon-green { background: rgba(0,255,136,0.1); }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Generate button */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 28px;
+      border-radius: 10px;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      letter-spacing: 0.02em;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--bg);
+      box-shadow: 0 0 0 rgba(0,229,255,0);
+    }
+
+    .btn-primary:hover {
+      background: #33eaff;
+      box-shadow: 0 0 24px rgba(0,229,255,0.4);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1.5px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* QR section */
+    .qr-area {
+      display: none;
+      gap: 32px;
+      align-items: flex-start;
+      margin-top: 24px;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .qr-area.visible { display: flex; }
+
+    .qr-wrapper {
+      flex-shrink: 0;
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 0 30px rgba(0,229,255,0.15);
+    }
+
+    .qr-wrapper img {
+      display: block;
+      width: 160px;
+      height: 160px;
+      border-radius: 6px;
+    }
+
+    .qr-info { flex: 1; }
+
+    .qr-info h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--accent);
+    }
+
+    .qr-info p {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .secret-box {
+      margin-top: 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+    }
+
+    .secret-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-family: 'Space Mono', monospace;
+    }
+
+    .secret-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    /* Timer */
+    .timer-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .timer-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+    }
+
+    .timer-bar-wrap {
+      flex: 1;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .timer-bar {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--accent);
+      transition: width 1s linear, background 0.5s;
+    }
+
+    .timer-count {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--accent);
+      min-width: 28px;
+      text-align: right;
+    }
+
+    /* Token input */
+    .input-group {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .token-input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-family: 'Space Mono', monospace;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.3em;
+      text-align: center;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .token-input::placeholder {
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      font-size: 14px;
+    }
+
+    .token-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,229,255,0.1);
+    }
+
+    .token-input.error {
+      border-color: var(--red);
+      box-shadow: 0 0 0 3px rgba(255,61,107,0.1);
+      animation: shake 0.4s ease;
+    }
+
+    .token-input.success {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(0,255,136,0.1);
+    }
+
+    /* Result */
+    .result {
+      display: none;
+      align-items: center;
+      gap: 14px;
+      padding: 18px 24px;
+      border-radius: 12px;
+      margin-top: 16px;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .result.visible { display: flex; }
+
+    .result.valid {
+      background: rgba(0,255,136,0.06);
+      border: 1px solid rgba(0,255,136,0.2);
+    }
+
+    .result.invalid {
+      background: rgba(255,61,107,0.06);
+      border: 1px solid rgba(255,61,107,0.2);
+    }
+
+    .result-icon { font-size: 28px; }
+
+    .result-text strong {
+      display: block;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .result.valid .result-text strong { color: var(--green); }
+    .result.invalid .result-text strong { color: var(--red); }
+
+    .result-text span {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      display: block;
+    }
+
+    /* Info cards row */
+    .info-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 20px;
+      animation: fadeUp 0.7s 0.3s ease both;
+    }
+
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .info-card-icon { font-size: 24px; margin-bottom: 10px; }
+
+    .info-card-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .info-card-text {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* Loading spinner */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(8,12,20,0.4);
+      border-top-color: var(--bg);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    .loading .spinner { display: block; }
+    .loading .btn-text { display: none; }
+
+    /* Animations */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(0,255,136,0.2); }
+      50% { box-shadow: 0 0 40px rgba(0,255,136,0.4); }
+    }
+
+    .result.valid { animation: glow 2s infinite; }
+
+    @media (max-width: 600px) {
+      .info-row { grid-template-columns: 1fr; }
+      .qr-area { flex-direction: column; }
+      .input-group { flex-direction: column; }
+      .steps { flex-wrap: wrap; }
+      .step-line { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">Seguridad · Unidad 5 · TOTP</div>
+      <h1>Autenticación<br/>Multifactor</h1>
+      <p class="subtitle">Sistema MFA con Google Authenticator y TOTP</p>
+    </header>
+
+    <!-- Steps indicator -->
+    <div class="steps">
+      <div class="step active" id="step1">
+        <div class="step-num">1</div>
+        Generar QR
+      </div>
+      <div class="step-line"></div>
+      <div class="step" id="step2">
+        <div class="step-num">2</div>
+        Escanear
+      </div>
+      <div class="step-line"></div>
+      <div class="step" id="step3">
+        <div class="step-num">3</div>
+        Validar
+      </div>
+    </div>
+
+    <!-- Card 1: Generate -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon icon-blue">🔑</div>
+        <div>
+          <div class="card-title">Generar Secreto TOTP</div>
+          <div class="card-desc">Crea un nuevo secreto y código QR para vincular tu autenticador</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="genBtn" onclick="generar()">
+        <div class="spinner"></div>
+        <span class="btn-text">⚡ Generar Código QR</span>
+      </button>
+
+      <div class="qr-area" id="qrArea">
+        <div class="qr-wrapper">
+          <img id="qrImg" src="" alt="QR Code" />
+        </div>
+        <div class="qr-info">
+          <h3>📱 Escanea con tu autenticador</h3>
+          <p>Abre <strong>Google Authenticator</strong> o <strong>Microsoft Authenticator</strong>, pulsa el botón <strong>+</strong> y selecciona <em>"Escanear código QR"</em>.</p>
+          <p style="margin-top:8px;">Después de escanear, recibirás un código de <strong>6 dígitos</strong> que cambia cada 30 segundos.</p>
+
+          <div class="secret-box">
+            <div class="secret-label">Clave secreta (Base32)</div>
+            <div class="secret-value" id="secretVal">—</div>
+          </div>
+
+          <div class="timer-row">
+            <span class="timer-label">Próximo token en</span>
+            <div class="timer-bar-wrap">
+              <div class="timer-bar" id="timerBar"></div>
+            </div>
+            <span class="timer-count" id="timerCount">30s</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Validate -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon icon-purple">🛡️</div>
+        <div>
+          <div class="card-title">Validar Token</div>
+          <div class="card-desc">Ingresa el código de 6 dígitos que muestra tu autenticador</div>
+        </div>
+      </div>
+
+      <div class="input-group">
+        <input
+          class="token-input"
+          id="tokenInput"
+          type="text"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="000 000"
+          autocomplete="one-time-code"
+          oninput="formatToken(this)"
+          onkeydown="if(event.key==='Enter') validar()"
+        />
+        <button class="btn btn-primary" id="valBtn" onclick="validar()">
+          <div class="spinner"></div>
+          <span class="btn-text">Verificar →</span>
+        </button>
+      </div>
+
+      <div class="result" id="result">
+        <div class="result-icon" id="resultIcon"></div>
+        <div class="result-text">
+          <strong id="resultTitle"></strong>
+          <span id="resultSub"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Info cards -->
+    <div class="info-row">
+      <div class="info-card">
+        <div class="info-card-icon">⏱️</div>
+        <div class="info-card-title">Basado en tiempo</div>
+        <div class="info-card-text">Los tokens TOTP cambian cada 30 segundos usando el reloj del servidor</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-icon">🔐</div>
+        <div class="info-card-title">HMAC-SHA1</div>
+        <div class="info-card-text">El código se genera con HMAC-SHA1 sobre el tiempo Unix dividido en intervalos</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-icon">📡</div>
+        <div class="info-card-title">Sin red necesaria</div>
+        <div class="info-card-text">Una vez configurado, el autenticador genera tokens sin conexión a internet</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let timerInterval = null;
+
+    // Format token input
+    function formatToken(input) {
+      let val = input.value.replace(/\D/g, '').slice(0, 6);
+      input.value = val;
+      // Clear result when typing
+      document.getElementById('result').className = 'result';
+      input.className = 'token-input';
+    }
+
+    // Timer bar countdown
+    function startTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const now = Math.floor(Date.now() / 1000);
+        const secs = 30 - (now % 30);
+        const pct = (secs / 30) * 100;
+        const bar = document.getElementById('timerBar');
+        const count = document.getElementById('timerCount');
+        bar.style.width = pct + '%';
+        bar.style.background = secs <= 5 ? '#ff3d6b' : secs <= 10 ? '#ffaa00' : '#00e5ff';
+        count.style.color = secs <= 5 ? '#ff3d6b' : secs <= 10 ? '#ffaa00' : '#00e5ff';
+        count.textContent = secs + 's';
+      }, 1000);
+    }
+
+    async function generar() {
+      const btn = document.getElementById('genBtn');
+      btn.classList.add('loading');
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('http://localhost:4000/generate');
+        const data = await res.json();
+
+        document.getElementById('qrImg').src = data.qr;
+        document.getElementById('secretVal').textContent = data.secret;
+
+        const qrArea = document.getElementById('qrArea');
+        qrArea.classList.add('visible');
+
+        // Update steps
+        document.getElementById('step1').className = 'step done';
+        document.getElementById('step2').className = 'step active';
+
+        startTimer();
+      } catch (e) {
+        alert('❌ No se pudo conectar al servidor. ¿Está ejecutando node server.js?');
+      } finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+        btn.querySelector('.btn-text').textContent = '🔄 Regenerar QR';
+      }
+    }
+
+    async function validar() {
+      const tokenInput = document.getElementById('tokenInput');
+      const token = tokenInput.value.trim();
+
+      if (token.length !== 6) {
+        tokenInput.className = 'token-input error';
+        setTimeout(() => tokenInput.className = 'token-input', 800);
+        return;
+      }
+
+      const btn = document.getElementById('valBtn');
+      btn.classList.add('loading');
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('http://localhost:4000/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token })
+        });
+        const data = await res.json();
+
+        const result = document.getElementById('result');
+        const icon = document.getElementById('resultIcon');
+        const title = document.getElementById('resultTitle');
+        const sub = document.getElementById('resultSub');
+
+        if (data.valid) {
+          result.className = 'result visible valid';
+          icon.textContent = '✅';
+          title.textContent = 'Token válido — Acceso concedido';
+          sub.textContent = 'El código TOTP fue verificado correctamente con el servidor.';
+          tokenInput.className = 'token-input success';
+          document.getElementById('step2').className = 'step done';
+          document.getElementById('step3').className = 'step done';
+        } else {
+          result.className = 'result visible invalid';
+          icon.textContent = '❌';
+          title.textContent = 'Token inválido — Acceso denegado';
+          sub.textContent = 'El código no coincide o ya expiró. Intenta con el nuevo código.';
+          tokenInput.className = 'token-input error';
+          document.getElementById('step3').className = 'step active';
+          setTimeout(() => tokenInput.className = 'token-input', 800);
+        }
+
+        tokenInput.value = '';
+      } catch (e) {
+        alert('❌ No se pudo conectar al servidor.');
+      } finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
